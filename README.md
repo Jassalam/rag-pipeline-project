@@ -134,6 +134,29 @@ code .
 
 If you create a notebook to explore the data, select the Python environment created by `uv sync` as the kernel.
 
+## My Implementation
+
+Code lives in [src/](src/), tests in [tests/](tests/). Run everything from the project root.
+
+```bash
+uv run python -m src.cli build-index                         # rebuild the index from data/knowledge_base/
+uv run python -m src.cli inspect                             # chunk summary + a sample chunk read back from the index
+uv run python -m src.cli inspect --chunk-id billing-refunds#1
+uv run pytest tests
+```
+
+### Milestone 1: Corpus and Index
+
+**Chunking** ([src/ingestion.py](src/ingestion.py)). Each article is a `# Title` followed by short paragraphs (24–43 words), and each paragraph states one rule. A **paragraph is one chunk**: blank lines are the boundaries and hard-wrapped lines are joined back together. This gives **22 chunks from 10 documents**, so a retrieved chunk is evidence for a single claim. A paragraph longer than **120 words** would be split into windows that overlap by **20 words**. No current paragraph is that long; the limit only guards against future long articles and keeps chunks within MiniLM's 256-token input limit. Overlap only matters inside a split paragraph; separate paragraphs don't overlap, because each one is a self-contained rule. The title line is removed from the body and used as metadata.
+
+**Metadata kept per chunk** (stored as the Qdrant payload): `chunk_id` (`<document_id>#<position>`), `document_id` (the filename stem, used in citations such as `[billing-refunds]`), `title`, `position` (0-based order within the document), `text`, `word_count` and `source_path`.
+
+**Embedded text vs. cited text.** What gets embedded is `title + "\n" + paragraph`. Many paragraphs don't name their topic ("Finance reviews a complete request within three business days"), so the title adds it. The stored and cited `text` is the paragraph alone.
+
+**Embeddings** ([src/index.py](src/index.py)). `sentence-transformers/all-MiniLM-L6-v2`, pinned to revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`. It produces 384-dimension vectors, scaled to unit length, and runs on CPU. You can override the model with `EMBEDDING_MODEL` / `EMBEDDING_REVISION`.
+
+**Vector store.** Qdrant in **local mode**, a vector database that runs inside the Python process with no server or Docker. Collection `northstar_kb`, cosine distance, saved under `storage/qdrant/` (git-ignored; change it with `INDEX_PATH`). Point IDs are derived from `chunk_id`, so they are the same on every build. `build-index` **deletes and recreates** the collection, so the index always matches the source files and never keeps stale chunks. The index is a by-product of the documents: delete `storage/` and run `build-index` to recreate it.
+
 ## Reference Solution
 
 This repository includes a complete local reference implementation in [solution/](solution/).
