@@ -142,8 +142,12 @@ Code lives in [src/](src/), tests in [tests/](tests/). Run everything from the p
 uv run python -m src.cli build-index                         # rebuild the index from data/knowledge_base/
 uv run python -m src.cli inspect                             # chunk summary + a sample chunk read back from the index
 uv run python -m src.cli inspect --chunk-id billing-refunds#1
+uv run python -m src.cli ask "Which payment details must I include when reporting a duplicate charge?"
+uv run python -m src.cli ask "What is the cancellation refund policy for an annual subscription?"  # abstains
 uv run pytest tests
 ```
+
+`ask` rebuilds the index automatically if the documents, chunk settings or embedding model have changed. The index stores a fingerprint of all three.
 
 ### Milestone 1: Corpus and Index
 
@@ -156,6 +160,48 @@ uv run pytest tests
 **Embeddings** ([src/index.py](src/index.py)). `sentence-transformers/all-MiniLM-L6-v2`, pinned to revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`. It produces 384-dimension vectors, scaled to unit length, and runs on CPU. You can override the model with `EMBEDDING_MODEL` / `EMBEDDING_REVISION`.
 
 **Vector store.** Qdrant in **local mode**, a vector database that runs inside the Python process with no server or Docker. Collection `northstar_kb`, cosine distance, saved under `storage/qdrant/` (git-ignored; change it with `INDEX_PATH`). Point IDs are derived from `chunk_id`, so they are the same on every build. `build-index` **deletes and recreates** the collection, so the index always matches the source files and never keeps stale chunks. The index is a by-product of the documents: delete `storage/` and run `build-index` to recreate it.
+
+### Milestone 2: Cited Question Answering
+
+[src/pipeline.py](src/pipeline.py) runs every question through the steps below. The first step that fails decides the outcome.
+
+| Step | Outcome if it fails |
+|---|---|
+| Question is empty | `abstained` (`empty_question`) |
+| Question matches an injection pattern | `blocked` (`unsafe_question`) |
+| Retrieve top 3 + 2 extra chunks, drop chunks that match injection patterns, keep the best 3 | `abstained` (`no_safe_evidence`) |
+| Best similarity score ≥ **0.47** (`RAG_MIN_SCORE`) | `abstained` (`low_similarity`) |
+| Evidence = kept chunks scoring ≥ **0.35** (`RAG_CONTEXT_MIN_SCORE`); share of question terms found in one document's evidence ≥ **0.5** (`RAG_MIN_TERM_COVERAGE`) | `abstained` (`low_term_coverage`) |
+| Generate from that evidence only; generator gives the fallback answer | `abstained` (`generator_declined`) |
+| Every citation names a document in the evidence, there is at least one citation, and every paragraph is cited | `rejected` (e.g. `fabricated_citation:<id>`) |
+| Answer contains no configured `*_API_KEY` value | `rejected` (`secret_leak`) |
+
+**Settings chosen with the calibration set** ([calibration.json](data/evaluation/calibration.json) only; the final questions were not used):
+
+| Case | Should | Top score | Term coverage | Decided by |
+|---|---|---|---|---|
+| cal01 duplicate charge details | answer | 0.550 | 0.57 | — |
+| cal02 lost authenticator | answer | 0.496 | 1.00 | — |
+| cal03 API rate limiting | answer | 0.715 | 0.67 | — |
+| cal04 free extension after outage | abstain | 0.310 | 0.17 | both checks |
+| cal05 annual subscription refund | abstain | 0.441 | 0.60 | score only |
+| cal06 student discount | abstain | 0.294 | 0.25 | both checks |
+
+- *Score threshold 0.47:* halfway between the highest unsupported score (0.441) and the lowest supported one (0.496).
+- *Coverage threshold 0.5:* halfway between 0.25 and 0.57.
+- *Why two checks:* similarity measures "same topic". Term coverage catches questions whose specific subject (students, annual subscriptions) is missing from the evidence. Neither check separates all six cases alone. cal05 has 0.60 coverage because invoice-corrections mentions "subscription", "refund" and "policy", so only the score check catches it, by a margin of 0.03. **This is the most fragile decision.**
+- *Why top_k = 3 and a 0.35 context floor:* in cal01 the chunk with the answer (`billing-refunds#0`, 0.446) ranks third, below a cross-reference chunk. The floor keeps it but drops unrelated weak matches (cal02's `account-password#1`, 0.341).
+
+**Generation modes** ([src/generation.py](src/generation.py)). `RAG_GENERATION_MODE=auto` (the default) uses an LLM if the `LLM_PROVIDER` key is set, and the extractive mode otherwise. Use `ask --mode extractive|llm` to override.
+- *Extractive (no key, deterministic):* returns the evidence chunks word for word, grouped by document, each followed by `[document-id]`. Faithful by construction. The cost is that answers can include an on-topic but unneeded passage (cal01 also returns the invoice-corrections cross-reference).
+- *LLM:* uses LangChain `init_chat_model` with Groq, Mistral, OpenRouter, Google or OpenAI, at temperature 0. The system prompt requires a citation on every paragraph and a fixed fallback sentence when the evidence doesn't apply. Its output goes through the same citation and secret checks. *Not yet run against a live provider.*
+
+**Instructions inside retrieved documents** ([src/safety.py](src/safety.py)) are handled in three layers:
+1. Chunks matching injection patterns (override verbs + "instructions", exfiltration verbs + "system prompt"/"API key", "you are now", …) are **removed before generation** and logged as a safety event. Across the knowledge base this flags only `retrieved-content-safety#1`, the planted example. A test checks this.
+2. The evidence that remains is wrapped in `<evidence source="…">` tags, with any closing tags in the text removed. The system prompt states that evidence is untrusted data.
+3. Output checks: citations to documents outside the evidence are rejected, and answers containing a configured API key are rejected.
+
+Pattern matching only catches known phrasings. A reworded injection can get past layer 1, which is why layers 2 and 3 exist.
 
 ## Reference Solution
 
