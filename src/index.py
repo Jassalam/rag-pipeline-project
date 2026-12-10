@@ -8,6 +8,8 @@ the index always mirrors the current source files and never holds stale
 chunks.
 """
 
+import hashlib
+import json
 from pathlib import Path
 from typing import Protocol
 from uuid import NAMESPACE_URL, uuid5
@@ -54,6 +56,22 @@ def open_client(index_path: Path | None) -> QdrantClient:
     return QdrantClient(path=str(index_path))
 
 
+def corpus_fingerprint(chunks: list[Chunk], embedder_name: str) -> str:
+    """Hash of every chunk payload plus the model: changes if either changes."""
+
+    payload = json.dumps(
+        [embedder_name] + [c.to_payload() for c in chunks], sort_keys=True
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def index_is_current(client: QdrantClient, fingerprint: str) -> bool:
+    if not client.collection_exists(COLLECTION_NAME):
+        return False
+    metadata = client.get_collection(COLLECTION_NAME).config.metadata or {}
+    return metadata.get("corpus_fingerprint") == fingerprint
+
+
 def build_index(client: QdrantClient, chunks: list[Chunk], embedder: Embedder) -> int:
     """Recreate the collection from ``chunks``; return the number of points."""
 
@@ -70,7 +88,10 @@ def build_index(client: QdrantClient, chunks: list[Chunk], embedder: Embedder) -
         vectors_config=models.VectorParams(
             size=embedder.dimension, distance=models.Distance.COSINE
         ),
-        metadata={"embedding_model": embedder.name},
+        metadata={
+            "embedding_model": embedder.name,
+            "corpus_fingerprint": corpus_fingerprint(chunks, embedder.name),
+        },
     )
     client.upsert(
         COLLECTION_NAME,

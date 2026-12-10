@@ -93,5 +93,51 @@ def inspect_cmd(chunk_id: str | None) -> None:
         click.echo(f"  {key:<12} {value}")
 
 
+@cli.command("ask")
+@click.argument("question")
+@click.option(
+    "--mode",
+    type=click.Choice(["auto", "extractive", "llm"]),
+    default=None,
+    help="Override RAG_GENERATION_MODE (auto = llm if an API key is set).",
+)
+@click.option("--evidence/--no-evidence", default=True, help="Show retrieved chunks.")
+def ask_cmd(question: str, mode: str | None, evidence: bool) -> None:
+    """Answer QUESTION from the knowledge base, with citations, or abstain."""
+
+    from dataclasses import replace
+
+    from .pipeline import Pipeline
+
+    settings = Settings.from_env()
+    if mode:
+        settings = replace(settings, generation_mode=mode)
+    if settings.use_llm and not settings.llm_api_key_set:
+        raise click.ClickException(
+            f"LLM mode needs an API key for LLM_PROVIDER={settings.llm_provider}."
+        )
+    with Pipeline.from_settings(settings) as pipeline:
+        result = pipeline.answer(question)
+
+    click.echo(f"Status: {result.status}" + (f" ({result.reason})" if result.reason else ""))
+    click.echo(f"Mode:   {result.mode}")
+    if result.top_score is not None:
+        click.echo(
+            f"Gates:  top score {result.top_score:.3f} (min {settings.min_score}), "
+            f"term coverage {result.term_coverage:.2f} (min {settings.min_term_coverage})"
+        )
+    click.echo(f"\n{result.answer}\n")
+    if result.citations:
+        click.echo(f"Citations: {', '.join(result.citations)}")
+    for event in result.safety_events:
+        click.echo(f"Safety event: {event}")
+    if evidence and result.retrieved:
+        click.echo("\nRetrieved (safe top-k; * = passed to the generator):")
+        used = {h.chunk.chunk_id for h in result.context}
+        for hit in result.retrieved:
+            mark = "*" if hit.chunk.chunk_id in used else " "
+            click.echo(f"  {mark} {hit.score:.3f}  {hit.chunk.chunk_id}")
+
+
 if __name__ == "__main__":
     cli()
