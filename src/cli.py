@@ -139,5 +139,52 @@ def ask_cmd(question: str, mode: str | None, evidence: bool) -> None:
             click.echo(f"  {mark} {hit.score:.3f}  {hit.chunk.chunk_id}")
 
 
+@cli.command("evaluate")
+@click.option(
+    "--set", "question_set", type=click.Choice(["final", "calibration"]), default="final",
+    help="final = questions.json, calibration = calibration.json.",
+)
+@click.option("--mode", type=click.Choice(["auto", "extractive", "llm"]), default=None)
+@click.option(
+    "--report/--no-report", default=True,
+    help="Update the generated block of reports/evaluation_report.md (final set only).",
+)
+def evaluate_cmd(question_set: str, mode: str | None, report: bool) -> None:
+    """Run every labelled question through the full pipeline and score it."""
+
+    from dataclasses import replace
+
+    from .config import PROJECT_ROOT
+    from .evaluation import evaluate, load_cases, render_markdown, write_json, write_report
+    from .pipeline import Pipeline
+
+    settings = Settings.from_env()
+    if mode:
+        settings = replace(settings, generation_mode=mode)
+    filename = "questions.json" if question_set == "final" else "calibration.json"
+    cases = load_cases(PROJECT_ROOT / "data" / "evaluation" / filename)
+    with Pipeline.from_settings(settings) as pipeline:
+        rows, summary = evaluate(pipeline, cases)
+        generation = pipeline.generator.mode
+    config = {
+        "question set": filename,
+        "embedding model": f"{settings.embedding_model}@{settings.embedding_revision}",
+        "vector store": "Qdrant local mode, cosine",
+        "chunking": f"paragraphs, max {settings.chunk_max_words} words, "
+        f"overlap {settings.chunk_overlap_words}",
+        "top_k": settings.top_k,
+        "min_score": settings.min_score,
+        "context_min_score": settings.context_min_score,
+        "min_term_coverage": settings.min_term_coverage,
+        "generation": generation,
+    }
+    markdown = render_markdown(rows, summary, config)
+    stem = "evaluation" if question_set == "final" else "calibration"
+    write_json(PROJECT_ROOT / "reports" / f"{stem}_results.json", rows, summary, config)
+    if report and question_set == "final":
+        write_report(PROJECT_ROOT / "reports" / "evaluation_report.md", markdown)
+    click.echo(markdown)
+
+
 if __name__ == "__main__":
     cli()

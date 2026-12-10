@@ -144,8 +144,12 @@ uv run python -m src.cli inspect                             # chunk summary + a
 uv run python -m src.cli inspect --chunk-id billing-refunds#1
 uv run python -m src.cli ask "Which payment details must I include when reporting a duplicate charge?"
 uv run python -m src.cli ask "What is the cancellation refund policy for an annual subscription?"  # abstains
+uv run python -m src.cli evaluate --set calibration   # tuning set -> reports/calibration_results.json
+uv run python -m src.cli evaluate                     # final set  -> reports/evaluation_results.json + report tables
 uv run pytest tests
 ```
+
+**Evaluation report: [reports/evaluation_report.md](reports/evaluation_report.md).** It covers metrics, per-question results, failure analysis, threshold evidence, recommendations, and answers to the submission questions. Headline numbers: recall@3 1.000, MRR 0.962, decision accuracy 0.875 (no unsupported questions answered, 2 supported questions refused), literal faithfulness 1.000. `evaluate` regenerates only the marked results block, so the hand-written analysis is kept.
 
 `ask` rebuilds the index automatically if the documents, chunk settings or embedding model have changed. The index stores a fingerprint of all three.
 

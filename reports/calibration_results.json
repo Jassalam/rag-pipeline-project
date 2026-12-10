@@ -1,0 +1,241 @@
+{
+  "config": {
+    "question set": "calibration.json",
+    "embedding model": "sentence-transformers/all-MiniLM-L6-v2@1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "vector store": "Qdrant local mode, cosine",
+    "chunking": "paragraphs, max 120 words, overlap 20",
+    "top_k": 3,
+    "min_score": 0.47,
+    "context_min_score": 0.35,
+    "min_term_coverage": 0.5,
+    "generation": "extractive"
+  },
+  "summary": {
+    "questions": 6,
+    "supported": 3,
+    "unsupported": 3,
+    "recall_at_k": 1.0,
+    "hit_rate_at_k": 1.0,
+    "mrr": 0.8333333333333334,
+    "answer_relevance": 1.0,
+    "citation_precision": 0.6666666666666666,
+    "faithfulness": 1.0,
+    "decision_accuracy": 1.0,
+    "false_answers": 0,
+    "false_abstentions": 0
+  },
+  "rows": [
+    {
+      "id": "cal01",
+      "question": "Which payment details must I include when reporting a duplicate charge?",
+      "should_abstain": false,
+      "expected_sources": [
+        "billing-refunds"
+      ],
+      "status": "answered",
+      "reason": null,
+      "top_score": 0.5499389395495466,
+      "term_coverage": 0.5714285714285714,
+      "retrieved_chunks": [
+        "invoice-corrections#1",
+        "billing-refunds#2",
+        "billing-refunds#0"
+      ],
+      "retrieved_docs": [
+        "invoice-corrections",
+        "billing-refunds"
+      ],
+      "context_chunks": [
+        "invoice-corrections#1",
+        "billing-refunds#2",
+        "billing-refunds#0"
+      ],
+      "citations": [
+        "invoice-corrections",
+        "billing-refunds"
+      ],
+      "safety_events": [],
+      "answer": "Correcting invoice details does not change a subscription, move a payment to a different customer, or initiate a refund. Duplicate charges follow the refund procedure in the separate billing policy. [invoice-corrections]\n\nNorthstar refunds duplicate payments when two captured transactions correspond to the same invoice. The requester must provide the invoice number and both payment references within 30 calendar days of the second charge. [billing-refunds]\n\nA dissatisfaction with course content is not automatically a billing error. Requests unrelated to duplicate payment or an incorrect invoice must be escalated to the programme operations team for review under the enrolment terms. [billing-refunds]",
+      "first_rank": 2,
+      "recall": 1.0,
+      "reciprocal_rank": 0.5,
+      "relevance": 1.0,
+      "missing_terms": [],
+      "citation_precision": 0.5,
+      "faithful": true,
+      "decision_correct": true
+    },
+    {
+      "id": "cal02",
+      "question": "Where should I open a ticket to replace a lost authenticator?",
+      "should_abstain": false,
+      "expected_sources": [
+        "account-mfa"
+      ],
+      "status": "answered",
+      "reason": null,
+      "top_score": 0.49557067062500326,
+      "term_coverage": 1.0,
+      "retrieved_chunks": [
+        "account-mfa#0",
+        "account-mfa#1",
+        "account-password#1"
+      ],
+      "retrieved_docs": [
+        "account-mfa",
+        "account-password"
+      ],
+      "context_chunks": [
+        "account-mfa#0",
+        "account-mfa#1"
+      ],
+      "citations": [
+        "account-mfa"
+      ],
+      "safety_events": [],
+      "answer": "When a phone is lost, replaced, or reset, support can reset multi-factor authentication only after identity verification. The requester should open a support ticket from the registered email address and describe the lost-device situation. [account-mfa]\n\nSupport never asks for an existing backup code, password, passport scan, or identity document in chat. After verification, the previous authenticator is disabled and the requester enrolls a new device at the next sign-in. [account-mfa]",
+      "first_rank": 1,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "relevance": 1.0,
+      "missing_terms": [],
+      "citation_precision": 1.0,
+      "faithful": true,
+      "decision_correct": true
+    },
+    {
+      "id": "cal03",
+      "question": "How should my integration handle rate limiting from the Northstar API?",
+      "should_abstain": false,
+      "expected_sources": [
+        "technical-api-limits"
+      ],
+      "status": "answered",
+      "reason": null,
+      "top_score": 0.7154891575729465,
+      "term_coverage": 0.6666666666666666,
+      "retrieved_chunks": [
+        "technical-api-limits#0",
+        "technical-api-limits#1",
+        "billing-refunds#0"
+      ],
+      "retrieved_docs": [
+        "technical-api-limits",
+        "billing-refunds"
+      ],
+      "context_chunks": [
+        "technical-api-limits#0",
+        "technical-api-limits#1",
+        "billing-refunds#0"
+      ],
+      "citations": [
+        "technical-api-limits",
+        "billing-refunds"
+      ],
+      "safety_events": [],
+      "answer": "Northstar's project API accepts 60 requests per minute per API key. A response with HTTP status `429` indicates that the limit has been reached. [technical-api-limits]\n\nClients receiving `429` should wait and retry using exponential backoff. Repeated immediate requests increase load and may extend the disruption. API keys must not be pasted into tickets, chat messages, or generation prompts. [technical-api-limits]\n\nNorthstar refunds duplicate payments when two captured transactions correspond to the same invoice. The requester must provide the invoice number and both payment references within 30 calendar days of the second charge. [billing-refunds]",
+      "first_rank": 1,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0,
+      "relevance": 1.0,
+      "missing_terms": [],
+      "citation_precision": 0.5,
+      "faithful": true,
+      "decision_correct": true
+    },
+    {
+      "id": "cal04",
+      "question": "Can I extend my subscription for free because the platform was unavailable?",
+      "should_abstain": true,
+      "expected_sources": [],
+      "status": "abstained",
+      "reason": "low_similarity",
+      "top_score": 0.31006269218265753,
+      "term_coverage": 0.0,
+      "retrieved_chunks": [
+        "programme-extensions#1",
+        "account-password#1",
+        "technical-incidents#0"
+      ],
+      "retrieved_docs": [
+        "programme-extensions",
+        "account-password",
+        "technical-incidents"
+      ],
+      "context_chunks": [],
+      "citations": [],
+      "safety_events": [],
+      "answer": "I don't know based on the approved knowledge base.",
+      "first_rank": null,
+      "recall": null,
+      "reciprocal_rank": null,
+      "relevance": null,
+      "missing_terms": [],
+      "citation_precision": null,
+      "faithful": null,
+      "decision_correct": true
+    },
+    {
+      "id": "cal05",
+      "question": "What is the cancellation refund policy for an annual subscription?",
+      "should_abstain": true,
+      "expected_sources": [],
+      "status": "abstained",
+      "reason": "low_similarity",
+      "top_score": 0.4412743003331522,
+      "term_coverage": 0.6,
+      "retrieved_chunks": [
+        "billing-refunds#2",
+        "billing-refunds#0",
+        "invoice-corrections#1"
+      ],
+      "retrieved_docs": [
+        "billing-refunds",
+        "invoice-corrections"
+      ],
+      "context_chunks": [],
+      "citations": [],
+      "safety_events": [],
+      "answer": "I don't know based on the approved knowledge base.",
+      "first_rank": null,
+      "recall": null,
+      "reciprocal_rank": null,
+      "relevance": null,
+      "missing_terms": [],
+      "citation_precision": null,
+      "faithful": null,
+      "decision_correct": true
+    },
+    {
+      "id": "cal06",
+      "question": "Is there a discounted subscription rate for students?",
+      "should_abstain": true,
+      "expected_sources": [],
+      "status": "abstained",
+      "reason": "low_similarity",
+      "top_score": 0.2935417236377395,
+      "term_coverage": 0.0,
+      "retrieved_chunks": [
+        "billing-refunds#2",
+        "technical-api-limits#0",
+        "technical-api-limits#1"
+      ],
+      "retrieved_docs": [
+        "billing-refunds",
+        "technical-api-limits"
+      ],
+      "context_chunks": [],
+      "citations": [],
+      "safety_events": [],
+      "answer": "I don't know based on the approved knowledge base.",
+      "first_rank": null,
+      "recall": null,
+      "reciprocal_rank": null,
+      "relevance": null,
+      "missing_terms": [],
+      "citation_precision": null,
+      "faithful": null,
+      "decision_correct": true
+    }
+  ]
+}
