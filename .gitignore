@@ -23,3 +23,6 @@ Thumbs.db
 storage/
 solution/reports/*.json
 !solution/reports/reference_evaluation.md
+
+# Local plugin database (ruvector), not part of the project
+ruvector.db
