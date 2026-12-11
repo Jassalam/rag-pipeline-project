@@ -186,5 +186,18 @@ def evaluate_cmd(question_set: str, mode: str | None, report: bool) -> None:
     click.echo(markdown)
 
 
+@cli.command("serve")
+@click.option("--host", default="127.0.0.1", show_default=True,
+              help="Use 0.0.0.0 only inside a container or trusted network.")
+@click.option("--port", default=8000, show_default=True, type=int)
+@click.option("--reload", is_flag=True, help="Restart on code changes (development).")
+def serve_cmd(host: str, port: int, reload: bool) -> None:
+    """Start the web app and API (open http://HOST:PORT)."""
+
+    import uvicorn
+
+    uvicorn.run("src.app:app", host=host, port=port, reload=reload)
+
+
 if __name__ == "__main__":
     cli()
