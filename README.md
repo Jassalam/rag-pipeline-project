@@ -153,6 +153,37 @@ uv run pytest tests
 
 `ask` rebuilds the index automatically if the documents, chunk settings or embedding model have changed. The index stores a fingerprint of all three.
 
+### Web App and API
+
+```bash
+uv run python -m src.cli serve          # http://127.0.0.1:8000 (web UI), /docs (API docs)
+uv run python -m src.cli serve --reload # restart on code changes while developing
+```
+
+The web page ([src/static/](src/static/)) lets support colleagues ask a question and see either a cited answer or a plain-language reason for refusing. The **Evidence** panel shows each retrieved passage with a meter of its similarity score against the 0.47 threshold, which passages were used, the results of both checks, and any passage removed by the injection filter. Clicking a citation highlights its passage.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/ask` `{"question": "..."}` | Returns `status` (`answered`/`abstained`/`blocked`/`rejected`), `reason`, `answer`, `citations`, `top_score`, `term_coverage`, `safety_events`, `evidence[]` (chunk, score, `used`), `thresholds`, `mode` |
+| `GET /api/health` | Generation mode, approved articles, thresholds |
+| `GET /docs` | Interactive OpenAPI documentation |
+
+How it's built ([src/app.py](src/app.py)):
+- The pipeline (model and index) is built **once at startup**.
+- Questions are answered one at a time behind a lock, because local Qdrant isn't safe for concurrent use.
+- Requests are validated: 1–1000 characters, otherwise 422. A failure at the LLM provider returns a 502 with guidance rather than a stack trace.
+- The server binds to `127.0.0.1` by default.
+
+The UI states that it's a prototype and asks users not to paste customer personal data, because questions are not redacted (see the [evaluation report](reports/evaluation_report.md)).
+
+**Docker** (CPU-only PyTorch, with the embedding model downloaded at build time):
+
+```bash
+docker build -t northstar-assistant .
+docker run --rm -p 8000:8000 northstar-assistant                  # extractive, no key
+docker run --rm -p 8000:8000 --env-file .env northstar-assistant  # LLM mode if a key is set
+```
+
 ### Milestone 1: Corpus and Index
 
 **Chunking** ([src/ingestion.py](src/ingestion.py)). Each article is a `# Title` followed by short paragraphs (24–43 words), and each paragraph states one rule. A **paragraph is one chunk**: blank lines are the boundaries and hard-wrapped lines are joined back together. This gives **22 chunks from 10 documents**, so a retrieved chunk is evidence for a single claim. A paragraph longer than **120 words** would be split into windows that overlap by **20 words**. No current paragraph is that long; the limit only guards against future long articles and keeps chunks within MiniLM's 256-token input limit. Overlap only matters inside a split paragraph; separate paragraphs don't overlap, because each one is a self-contained rule. The title line is removed from the body and used as metadata.

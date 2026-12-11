@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Northstar support assistant</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand">
+      <svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.6 7.9H23l-6.8 4.9 2.6 7.9L12 17.3l-6.8 4.9 2.6-7.9L1 9.4h8.4z"/></svg>
+      <h1>Northstar support assistant</h1>
+    </div>
+    <p class="notice">
+      Prototype. Answers come only from approved support articles and are not
+      reviewed. Don't paste customer personal data.
+    </p>
+    <details class="sources">
+      <summary id="sources-summary">Approved articles</summary>
+      <ul id="sources-list"></ul>
+    </details>
+  </header>
+
+  <main class="layout">
+    <section class="conversation" aria-label="Conversation">
+      <div id="thread" class="thread" aria-live="polite">
+        <div id="empty" class="empty">
+          <h2>Ask about billing, accounts, programmes, incidents or privacy</h2>
+          <p>Every answer cites the article it came from. If no article covers your question, the assistant says so instead of guessing.</p>
+          <div class="examples">
+            <button type="button" class="example">Which payment details must I include when reporting a duplicate charge?</button>
+            <button type="button" class="example">How long is a password reset link valid?</button>
+            <button type="button" class="example">What is the cancellation refund policy for an annual subscription?</button>
+          </div>
+        </div>
+      </div>
+
+      <form id="ask-form" class="ask" autocomplete="off">
+        <label for="question" class="visually-hidden">Your question</label>
+        <textarea id="question" name="question" rows="2" maxlength="1000"
+          placeholder="Type a support question" required></textarea>
+        <button id="ask-button" type="submit">Ask</button>
+      </form>
+      <p id="mode" class="mode"></p>
+    </section>
+
+    <aside class="evidence" aria-labelledby="evidence-heading">
+      <h2 id="evidence-heading">Evidence</h2>
+      <p id="evidence-intro" class="evidence-intro">
+        The passages found for the selected question appear here, with how closely each one matches.
+      </p>
+      <div id="checks"></div>
+      <ol id="evidence-list" class="evidence-list"></ol>
+    </aside>
+  </main>
+</body>
+</html>
